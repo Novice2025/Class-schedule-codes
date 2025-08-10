@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Spreadsheet</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Poppins:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .container {
+            max-width: 80rem;
+        }
+        .input-text {
+            background-color: transparent;
+            border: none;
+            outline: none;
+            width: 100%;
+            padding: 0.25rem;
+            border-bottom: 1px solid theme('colors.gray.200');
+            transition: all 0.2s;
+        }
+        .input-text:focus {
+            border-bottom: 2px solid theme('colors.indigo.500');
+        }
+        .input-select {
+            background-color: transparent;
+            border: none;
+            outline: none;
+            width: 100%;
+            padding: 0.25rem;
+            border: 1px solid theme('colors.gray.200');
+            border-radius: theme('borderRadius.md');
+            cursor: pointer;
+        }
+        .input-select:focus {
+            outline: 2px solid theme('colors.indigo.500');
+            outline-offset: 2px;
+        }
+        .button-primary {
+            background: linear-gradient(135deg, theme('colors.indigo.600'), theme('colors.purple.700'));
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: theme('borderRadius.lg');
+            font-weight: 600;
+            transition: all 0.3s ease-in-out;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+            border: none;
+        }
+        .button-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
+        }
+        .button-primary:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 5px rgba(99, 102, 241, 0.4);
+        }
+        .button-secondary {
+            background: theme('colors.gray.200');
+            color: theme('colors.gray.800');
+            padding: 0.75rem 1.5rem;
+            border-radius: theme('borderRadius.lg');
+            font-weight: 600;
+            transition: all 0.3s ease-in-out;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            border: none;
+        }
+        .button-secondary:hover {
+            background: theme('colors.gray.300');
+        }
+        .attendance-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .attendance-button {
+            width: 28px;
+            height: 28px;
+            font-size: 16px;
+            font-weight: bold;
+            line-height: 1;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .attendance-button:hover {
+            transform: scale(1.1);
+        }
+        .attendance-button:active {
+            transform: scale(0.95);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-8 min-h-screen">
+
+    <div class="container mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-5xl font-extrabold text-indigo-800 mb-2 font-poppins">Student Dashboard</h1>
+            <p class="text-gray-600 max-w-2xl mx-auto">Track student attendance and calculate weekly earnings easily. Data is saved automatically in your browser.</p>
+        </header>
+
+        <main class="glass-card overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-indigo-600 text-white">
+                        <tr id="table-header-row">
+                            <!-- Table headers will be injected here by JavaScript -->
+                        </tr>
+                    </thead>
+                    <tbody id="student-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Student rows will be injected here by JavaScript -->
+                    </tbody>
+                    <tfoot id="table-footer" class="bg-indigo-100">
+                        <!-- Totals row will be injected here -->
+                    </tfoot>
+                </table>
+            </div>
+            
+            <div class="p-6 bg-white border-t border-gray-200 flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0">
+                <div class="flex items-center space-x-4 w-full md:w-auto">
+                    <label for="studentNameInput" class="sr-only">Student Name</label>
+                    <input type="text" id="studentNameInput" placeholder="Student Name" class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full md:w-auto">
+                    
+                    <label for="studentRateInput" class="sr-only">Rate</label>
+                    <input type="number" id="studentRateInput" placeholder="Rate" class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 w-24">
+                </div>
+                <div class="flex space-x-4">
+                    <button onclick="addStudent()" class="button-primary w-full md:w-auto">Add Student</button>
+                    <button onclick="downloadCSV()" class="button-secondary w-full md:w-auto">Download as CSV</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeSheet();
+            renderTable();
+        });
+
+        const getWeek = (startDate) => {
+            const weekDates = [];
+            let currentDate = new Date(startDate);
+            for (let i = 0; i < 7; i++) {
+                weekDates.push(new Date(currentDate));
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            return weekDates;
+        };
+
+        const formatDate = (date) => {
+            return date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+        };
+
+        const initializeSheet = () => {
+            const savedWeekStart = localStorage.getItem('weekStart');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const defaultWeekStart = new Date('2025-08-04T00:00:00');
+            
+            if (savedWeekStart && new Date(savedWeekStart).getDate() !== today.getDate()) {
+                const students = JSON.parse(localStorage.getItem('students')) || [];
+                const newStudents = students.map(student => ({
+                    ...student,
+                    attendance: new Array(7).fill(0),
+                    paymentStatus: 'Unpaid',
+                    paidOn: '',
+                    remarks: ''
+                }));
+                saveStudents(newStudents);
+            } else if (!savedWeekStart) {
+                const defaultStudents = [
+                    { id: 1, name: 'Alice Smith', rate: 25, attendance: new Array(7).fill(0), paymentStatus: 'Unpaid', paidOn: '', remarks: '' },
+                    { id: 2, name: 'Bob Johnson', rate: 30, attendance: new Array(7).fill(0), paymentStatus: 'Unpaid', paidOn: '', remarks: '' }
+                ];
+                saveStudents(defaultStudents);
+            }
+
+            localStorage.setItem('weekStart', defaultWeekStart.toISOString().split('T')[0]);
+        };
+
+        const saveStudents = (students) => {
+            localStorage.setItem('students', JSON.stringify(students));
+        };
+
+        const getStudents = () => {
+            return JSON.parse(localStorage.getItem('students'));
+        };
+
+        const renderTable = () => {
+            const students = getStudents();
+            const tableBody = document.getElementById('student-table-body');
+            const tableHeaderRow = document.getElementById('table-header-row');
+            const tableFooter = document.getElementById('table-footer');
+
+            tableBody.innerHTML = '';
+            tableHeaderRow.innerHTML = '';
+            tableFooter.innerHTML = '';
+
+            const weekStart = new Date(localStorage.getItem('weekStart'));
+            const weekDates = getWeek(weekStart);
+
+            const weekHeaders = weekDates.map(date => `<th class="px-4 py-3 text-center text-sm font-medium uppercase tracking-wider">${formatDate(date)}</th>`).join('');
+            
+            tableHeaderRow.innerHTML = `
+                <th class="px-4 py-3 text-left text-sm font-medium uppercase tracking-wider">Student Name</th>
+                <th class="px-4 py-3 text-left text-sm font-medium uppercase tracking-wider">Rate</th>
+                ${weekHeaders}
+                <th class="px-4 py-3 text-center text-sm font-medium uppercase tracking-wider">Total Classes</th>
+                <th class="px-4 py-3 text-left text-sm font-medium uppercase tracking-wider">Amount Due</th>
+                <th class="px-4 py-3 text-left text-sm font-medium uppercase tracking-wider">Payment Status</th>
+                <th class="px-4 py-3 text-left text-sm font-medium uppercase tracking-wider">Paid On</th>
+                <th class="px-4 py-3 text-left text-sm font-medium uppercase tracking-wider">Remarks</th>
+            `;
+
+            let dailyTotals = new Array(7).fill(0);
+            let totalWeeklyEarnings = 0;
+
+            students.forEach(student => {
+                const totalClasses = student.attendance.reduce((sum, val) => sum + val, 0);
+                const amountDue = (student.rate * totalClasses).toFixed(2);
+                
+                student.attendance.forEach((att, index) => {
+                    dailyTotals[index] += student.rate * att;
+                });
+                totalWeeklyEarnings += parseFloat(amountDue);
+                
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition-colors';
+                
+                row.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                        <input type="text" value="${student.name}" onchange="handleStudentChange(${student.id}, 'name', this.value)" class="input-text" />
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                        <input type="number" value="${student.rate}" onchange="handleStudentChange(${student.id}, 'rate', parseFloat(this.value))" class="input-text" />
+                    </td>
+                    ${student.attendance.map((att, index) => `
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500 text-center">
+                            <div class="attendance-cell">
+                                <button onclick="removeClass(${student.id}, ${index})" class="attendance-button bg-red-100 text-red-600">-</button>
+                                <span>${att}</span>
+                                <button onclick="addClass(${student.id}, ${index})" class="attendance-button bg-green-100 text-green-600">+</button>
+                            </div>
+                        </td>
+                    `).join('')}
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-bold text-center text-indigo-600">${totalClasses}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-bold text-gray-700">$${amountDue}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                        <select onchange="handleStudentChange(${student.id}, 'paymentStatus', this.value)" class="input-select">
+                            <option value="Unpaid" ${student.paymentStatus === 'Unpaid' ? 'selected' : ''}>Unpaid</option>
+                            <option value="Paid" ${student.paymentStatus === 'Paid' ? 'selected' : ''}>Paid</option>
+                            <option value="Pending" ${student.paymentStatus === 'Pending' ? 'selected' : ''}>Pending</option>
+                        </select>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                        <input type="date" value="${student.paidOn}" onchange="handleStudentChange(${student.id}, 'paidOn', this.value)" class="input-text" />
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                        <input type="text" value="${student.remarks}" onchange="handleStudentChange(${student.id}, 'remarks', this.value)" class="input-text" />
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            const totalsRow = document.createElement('tr');
+            totalsRow.className = 'font-bold text-sm bg-indigo-100 border-t-2 border-indigo-300';
+            const dailyTotalsHtml = dailyTotals.map(total => `<td class="px-4 py-3 text-center text-indigo-800">$${total.toFixed(2)}</td>`).join('');
+            
+            totalsRow.innerHTML = `
+                <td class="px-4 py-3 text-right">Weekly Totals:</td>
+                <td class="px-4 py-3"></td>
+                ${dailyTotalsHtml}
+                <td class="px-4 py-3 text-center text-indigo-800">${students.reduce((sum, s) => sum + s.attendance.reduce((a, b) => a + b, 0), 0)}</td>
+                <td class="px-4 py-3 text-gray-800">$${totalWeeklyEarnings.toFixed(2)}</td>
+                <td colspan="3" class="px-4 py-3"></td>
+            `;
+            tableFooter.appendChild(totalsRow);
+        };
+
+        const handleStudentChange = (id, field, value) => {
+            let students = getStudents();
+            students = students.map(student =>
+                student.id === id ? { ...student, [field]: value } : student
+            );
+            saveStudents(students);
+            renderTable();
+        };
+
+        const addClass = (studentId, dayIndex) => {
+            let students = getStudents();
+            students = students.map(student =>
+                student.id === studentId
+                    ? {
+                        ...student,
+                        attendance: student.attendance.map((att, index) =>
+                            index === dayIndex ? att + 1 : att
+                        ),
+                    }
+                    : student
+            );
+            saveStudents(students);
+            renderTable();
+        };
+
+        const removeClass = (studentId, dayIndex) => {
+            let students = getStudents();
+            students = students.map(student =>
+                student.id === studentId
+                    ? {
+                        ...student,
+                        attendance: student.attendance.map((att, index) =>
+                            index === dayIndex ? Math.max(0, att - 1) : att
+                        ),
+                    }
+                    : student
+            );
+            saveStudents(students);
+            renderTable();
+        };
+        
+        const addStudent = () => {
+            const studentNameInput = document.getElementById('studentNameInput');
+            const studentRateInput = document.getElementById('studentRateInput');
+            const newStudentName = studentNameInput.value.trim();
+            const newStudentRate = parseFloat(studentRateInput.value);
+
+            if (newStudentName && !isNaN(newStudentRate)) {
+                let students = getStudents();
+                const newId = students.length > 0 ? Math.max(...students.map(s => s.id)) + 1 : 1;
+                const newStudent = {
+                    id: newId,
+                    name: newStudentName,
+                    rate: newStudentRate,
+                    attendance: new Array(7).fill(0),
+                    paymentStatus: 'Unpaid',
+                    paidOn: '',
+                    remarks: ''
+                };
+                students.push(newStudent);
+                saveStudents(students);
+                renderTable();
+                
+                studentNameInput.value = '';
+                studentRateInput.value = '';
+            }
+        };
+
+        const downloadCSV = () => {
+            const escapeCSV = (str) => {
+                if (str === null || str === undefined) {
+                    return '';
+                }
+                const value = String(str);
+                // Only quote if the value contains a comma, double quote, or newline
+                if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+                    return `"${value.replace(/"/g, '""')}"`;
+                }
+                return value;
+            };
+
+            const students = getStudents();
+            if (students.length === 0) {
+                console.log("No data to export.");
+                return;
+            }
+
+            const weekStart = new Date(localStorage.getItem('weekStart'));
+            const weekDates = getWeek(weekStart);
+            const dateHeaders = weekDates.map(date => escapeCSV(formatDate(date))).join(',');
+            
+            const headers = [
+                escapeCSV("Student Name"),
+                escapeCSV("Rate"),
+                ...weekDates.map(date => escapeCSV(formatDate(date))),
+                escapeCSV("Total Classes"),
+                escapeCSV("Amount Due"),
+                escapeCSV("Payment Status"),
+                escapeCSV("Paid On"),
+                escapeCSV("Remarks")
+            ].join(',');
+            
+            const rows = students.map(student => {
+                const totalClasses = student.attendance.reduce((sum, val) => sum + val, 0);
+                const amountDue = (student.rate * totalClasses).toFixed(2);
+                
+                const dataRow = [
+                    escapeCSV(student.name),
+                    escapeCSV(student.rate),
+                    ...student.attendance.map(att => escapeCSV(att)),
+                    escapeCSV(totalClasses),
+                    escapeCSV(amountDue),
+                    escapeCSV(student.paymentStatus),
+                    escapeCSV(student.paidOn),
+                    escapeCSV(student.remarks)
+                ];
+                
+                return dataRow.join(',');
+            });
+
+            const csvContent = [headers, ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', 'student_data.csv');
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        };
+    </script>
+</body>
+</html>
